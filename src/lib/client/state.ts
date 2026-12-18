@@ -13,7 +13,11 @@ const empty: ClientState = { carts: {}, checkouts: {}, appliedToolCalls: [] };
 
 export function loadState(): ClientState {
   try {
-    return { ...empty, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const saved = { ...empty, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } as ClientState;
+    // Addresses saved before the US switch used `pincode`.
+    const b = saved.buyer as (Buyer & { pincode?: string }) | undefined;
+    if (b && !b.postalCode && b.pincode) saved.buyer = { ...b, postalCode: b.pincode };
+    return saved;
   } catch {
     return empty;
   }

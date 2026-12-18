@@ -3,12 +3,17 @@
 import { createContext, useContext } from "react";
 
 import type { ShopStore } from "@/lib/client/state";
-import type { ProductCard } from "@/lib/types";
+import type { ProductCard, ShopAccount } from "@/lib/types";
 
 type Ctx = {
   store: ShopStore;
-  openProduct: (p: ProductCard) => void;
+  /** Open the product window; `selected` preselects options (e.g. the same size when switching stores). */
+  openProduct: (p: ProductCard, selected?: Record<string, string>) => void;
   openCart: () => void;
+  /** The buyer's Shop sign-in (null while loading). */
+  account: ShopAccount | null;
+  refreshAccount: () => void;
+  signOut: () => Promise<void>;
 };
 
 export const ShopContext = createContext<Ctx | null>(null);

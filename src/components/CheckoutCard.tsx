@@ -3,18 +3,23 @@
 import { useState } from "react";
 
 import { api } from "@/lib/client/state";
+import { market } from "@/lib/market";
 import { formatMoney } from "@/lib/money";
 import type { Buyer, CartView, CheckoutView, OrderView } from "@/lib/types";
 
 import { AddressForm } from "./AddressForm";
+import { ShopCheckoutCard } from "./ShopCheckoutCard";
 import { useShop } from "./ShopContext";
 
 // Messages that only mean "finish on the store's page". Shown as one friendly line instead of errors.
 const HANDOFF = new Set(["redirect_to_checkout_required", "extension_interaction_required"]);
 
-/** One store's checkout: address, shipping choice, totals, and the hand-off to the store's own payment page. */
+/**
+ * One store's checkout. A guest checkout gets address, shipping, totals and the hand-off to the store's own payment
+ * page here; a checkout made with Shop sign-in is shown by ShopCheckoutCard. Placed orders look the same for both.
+ */
 export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: CheckoutView }) {
-  const { store } = useShop();
+  const { store, account } = useShop();
   const live = store.state.checkouts[shop];
   const c = live ?? snapshot;
   const [busy, setBusy] = useState<string | null>(null);
@@ -109,7 +114,7 @@ export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: Chec
             {order.events.length ? (
               order.events.map((e, i) => (
                 <div key={i} className="text-xs">
-                  {e.type.replace(/_/g, " ")} {e.at ? `· ${new Date(e.at).toLocaleString("en-IN")}` : ""}{" "}
+                  {e.type.replace(/_/g, " ")} {e.at ? `· ${new Date(e.at).toLocaleString(market.locale)}` : ""}{" "}
                   {e.trackingUrl ? (
                     <a className="underline" href={e.trackingUrl} target="_blank" rel="noreferrer">
                       track {e.carrier ?? ""}
@@ -127,6 +132,8 @@ export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: Chec
       </div>
     );
   }
+
+  if (c.via === "shop") return <ShopCheckoutCard c={c} stale={stale} />;
 
   return (
     <div className={`rounded-xl border border-zinc-200 bg-white p-4 text-sm ${stale ? "opacity-60" : ""}`}>
@@ -158,7 +165,7 @@ export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: Chec
           {buyer && !editAddress ? (
             <div className="flex gap-2">
               <button onClick={() => restart(buyer)} disabled={!!busy} className="rounded-lg bg-zinc-900 px-3 py-2 text-white disabled:opacity-40">
-                {busy === "address" ? "Updating…" : `Deliver to ${buyer.city} ${buyer.pincode}`}
+                {busy === "address" ? "Updating…" : `Deliver to ${buyer.city} ${buyer.postalCode}`}
               </button>
               <button onClick={() => setEditAddress(true)} className="rounded-lg border border-zinc-300 px-3 py-2">
                 Change
@@ -173,7 +180,7 @@ export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: Chec
       {!needsAddress && buyer && !editAddress ? (
         <div className="mb-3 flex items-center justify-between text-xs text-zinc-500">
           <span>
-            Delivering to {buyer.firstName}, {buyer.city} {buyer.pincode}
+            Delivering to {buyer.firstName}, {buyer.city} {buyer.postalCode}
           </span>
           {!stale ? (
             <button onClick={() => setEditAddress(true)} className="underline">
@@ -234,8 +241,16 @@ export function CheckoutCard({ shop, snapshot }: { shop: string; snapshot?: Chec
             {busy ? "Updating checkout…" : `Pay on ${c.shopName} →`}
           </a>
           <p className="text-[11px] text-zinc-500">
-            You&apos;ll pay on {c.shopName}&apos;s own checkout (UPI, cards or COD as the store offers). Your items{needsAddress ? "" : " and address"} are already filled in.
+            You&apos;ll pay on {c.shopName}&apos;s own checkout ({market.payMethods}). Your items{needsAddress ? "" : " and address"} are already filled in.
           </p>
+          {account?.available && !account.signedIn ? (
+            <p className="text-[11px] text-zinc-500">
+              <a href="/api/auth/shop/login" className="font-medium text-[#5a31f4] underline">
+                Sign in with Shop
+              </a>{" "}
+              to use your saved address and Shop Pay.
+            </p>
+          ) : null}
           {c.payStartedAt ? (
             <button onClick={checkStatus} disabled={!!busy} className="w-full rounded-lg border border-zinc-300 px-3 py-2 disabled:opacity-40">
               {busy === "status" ? "Checking…" : "I've paid. Check my order"}

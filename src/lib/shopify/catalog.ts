@@ -46,8 +46,12 @@ function variantTitle(v: Variant) {
 
 export function toCard(p: RawProduct): ProductCard {
   const v = p.variants?.[0] ?? {};
-  const low = p.price_range?.min ?? v.price;
-  const high = p.price_range?.max;
+  // get_product can return a price_range in another currency than its variants (seen 2026-12-16: LEGO India's
+  // range said EUR 54–7,999 while the variant was INR 7,999). Trust the range only when it matches the variant.
+  const range = p.price_range;
+  const rangeOk = !!range?.min && !!range.max && (!v.price || (range.min.currency === v.price.currency && range.max.currency === v.price.currency));
+  const low = rangeOk ? range!.min : v.price;
+  const high = rangeOk ? range!.max : undefined;
   const price = money(low);
   const list = money(v.list_price);
   const seller = v.seller ?? {};

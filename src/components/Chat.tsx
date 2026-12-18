@@ -5,10 +5,12 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { CHAT_KEY } from "@/lib/client/state";
+import { market } from "@/lib/market";
 import { formatMoney } from "@/lib/money";
-import type { CartView, CheckoutView, OrderView, ProductCard, ProductDetail } from "@/lib/types";
+import type { CartView, CheckoutView, DeliveredPrice, OrderView, PriceComparison, ProductCard, ProductDetail } from "@/lib/types";
 
 import { CheckoutCard } from "./CheckoutCard";
+import { CompareList } from "./PriceCompare";
 import { ProductRow } from "./ProductCard";
 import { useShop } from "./ShopContext";
 
@@ -21,12 +23,7 @@ type ToolPart = {
   errorText?: string;
 };
 
-const SUGGESTIONS = [
-  "Specialty coffee beans under ₹800 from Indian brands",
-  "A linen shirt for men, size M, under ₹2,500",
-  "Gift ideas for a home cook under ₹1,500",
-  "What's the return policy for the coffee in my cart?",
-];
+const SUGGESTIONS = [...market.examples, "What's the return policy for the coffee in my cart?"];
 
 const PENDING: Record<string, string> = {
   search_products: "Searching stores…",
@@ -39,6 +36,8 @@ const PENDING: Record<string, string> = {
   choose_shipping: "Updating shipping…",
   checkout_status: "Checking with the store…",
   order_status: "Looking up your order…",
+  compare_prices: "Comparing prices across stores…",
+  pay_checkout: "Paying with Shop Pay…",
 };
 
 export function Chat({ initialMessages }: { initialMessages: UIMessage[] }) {
@@ -82,7 +81,7 @@ export function Chat({ initialMessages }: { initialMessages: UIMessage[] }) {
           {!messages.length ? (
             <div className="mt-10 text-center">
               <h1 className="text-2xl font-semibold text-zinc-900">What are you shopping for?</h1>
-              <p className="mt-2 text-sm text-zinc-500">I search Shopify stores that deliver to India, fill your cart and get checkout ready.</p>
+              <p className="mt-2 text-sm text-zinc-500">I search Shopify stores that deliver to {market.name}, fill your cart and get checkout ready.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button key={s} onClick={() => send(s)} className="rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-sm text-zinc-700 hover:border-zinc-500">
@@ -193,6 +192,17 @@ function ToolView({ part }: { part: ToolPart }) {
         </button>
       );
     }
+    case "compare_prices": {
+      const comparison = out.comparison as PriceComparison;
+      const opened = comparison.offers.find((o) => o.current);
+      return (
+        <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-3">
+          <div className="text-sm font-semibold text-zinc-900">Prices for {opened?.title ?? "this product"}</div>
+          <CompareList comparison={comparison} delivered={out.delivered as DeliveredPrice[] | undefined} />
+          {out.needsAddress ? <p className="mt-1 text-[11px] text-zinc-500">Add a delivery address to compare with shipping.</p> : null}
+        </div>
+      );
+    }
     case "add_to_cart":
     case "update_cart_item": {
       const cart = out.cart as CartView | null;
@@ -230,7 +240,8 @@ function ToolView({ part }: { part: ToolPart }) {
     }
     case "start_checkout":
     case "choose_shipping":
-    case "checkout_status": {
+    case "checkout_status":
+    case "pay_checkout": {
       const c = out.checkout as CheckoutView;
       return (
         <div className="max-w-md">

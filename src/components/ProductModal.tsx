@@ -6,18 +6,31 @@ import { api } from "@/lib/client/state";
 import { formatMoney } from "@/lib/money";
 import type { CartView, ProductCard, ProductDetail } from "@/lib/types";
 
+import { useCheckoutModes } from "@/lib/client/store-modes";
+
+import { PriceCompare } from "./PriceCompare";
+import { CheckoutModeBadge } from "./ProductCard";
 import { useShop } from "./ShopContext";
 
-export function ProductModal({ product, onClose }: { product: ProductCard; onClose: () => void }) {
+export function ProductModal({
+  product,
+  initialSelected,
+  onClose,
+}: {
+  product: ProductCard;
+  initialSelected?: Record<string, string>;
+  onClose: () => void;
+}) {
   const { store, openCart } = useShop();
   const [detail, setDetail] = useState<ProductDetail | null>(null);
-  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<Record<string, string>>(initialSelected ?? {});
   const [image, setImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  const modes = useCheckoutModes([product]);
 
   useEffect(() => {
     let live = true;
@@ -172,6 +185,8 @@ export function ProductModal({ product, onClose }: { product: ProductCard; onClo
               </div>
             ) : null}
 
+            {detail ? <PriceCompare productId={detail.id} selected={detail.selected} /> : null}
+
             {detail?.highlights.length ? (
               <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-700">
                 {detail.highlights.map((h) => (
@@ -189,7 +204,10 @@ export function ProductModal({ product, onClose }: { product: ProductCard; onClo
                 ))}
               </div>
             ) : null}
-            <div className="text-xs text-zinc-400">Sold by {shown.brand} · {product.shop}</div>
+            <div className="flex items-center gap-2 text-xs text-zinc-400">
+              Sold by {shown.brand} · {product.shop}
+              <CheckoutModeBadge mode={modes[product.shop]} />
+            </div>
           </div>
         </div>
       </div>

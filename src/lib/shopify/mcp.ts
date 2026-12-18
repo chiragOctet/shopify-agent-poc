@@ -24,7 +24,7 @@ export async function callTool<T = Json>(
   endpoint: string,
   name: string,
   args: Json,
-  opts: { buyerIp?: string; idempotent?: boolean } = {},
+  opts: { buyerIp?: string; idempotent?: boolean; keepUcp?: boolean } = {},
   attempt = 0,
 ): Promise<T> {
   const meta: Json = { "ucp-agent": { profile: shopifyConfig.profileUrl } };
@@ -90,7 +90,7 @@ export async function callTool<T = Json>(
       content.continue_url as string | undefined,
     );
   }
-  delete content.ucp;
+  if (!opts.keepUcp) delete content.ucp; // the envelope carries payment_handlers, which the store-mode check reads
   return content as T;
 }
 

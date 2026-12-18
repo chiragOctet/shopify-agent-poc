@@ -1,6 +1,7 @@
 import { toMajor } from "../money";
 import type { Buyer, CartLine, CartView, CheckoutView, OrderView, ShippingOption } from "../types";
 import { shopifyConfig } from "./config";
+import { recordCheckoutMode } from "../shop/store-mode";
 import { callTool, ShopifyError, storeEndpoint } from "./mcp";
 
 // One store's own UCP endpoint (https://{shop}/api/ucp/mcp): cart, checkout, store Q&A and orders.
@@ -25,7 +26,7 @@ type RawMethod = {
   destinations?: Record<string, unknown>[];
   groups?: RawGroup[];
 };
-type RawCheckout = RawCart & {
+export type RawCheckout = RawCart & {
   status: string;
   buyer?: { email?: string; phone_number?: string; first_name?: string; last_name?: string };
   fulfillment?: { methods?: RawMethod[] };
@@ -75,7 +76,7 @@ function cartView(raw: RawCart, shop: string, shopName: string): CartView {
   };
 }
 
-function checkoutView(raw: RawCheckout, shop: string, shopName: string, cartId?: string): CheckoutView {
+export function checkoutView(raw: RawCheckout, shop: string, shopName: string, cartId?: string): CheckoutView {
   const c = raw.currency;
   const method = raw.fulfillment?.methods?.find((m) => m.type === "shipping");
   const group = method?.groups?.[0];
@@ -86,6 +87,7 @@ function checkoutView(raw: RawCheckout, shop: string, shopName: string, cartId?:
     cod: COD.test(o.title),
     note: o.description?.plain,
   }));
+  recordCheckoutMode(shop, raw.messages ?? [], false); // a guest checkout can only show that a store needs its page
   const opt = (t: string) => {
     const a = total(raw.totals, t);
     return a === undefined ? undefined : toMajor(a, c);
@@ -190,7 +192,7 @@ function destination(b: Buyer) {
     ...(b.address2 ? { extended_address: b.address2 } : {}),
     address_locality: b.city,
     address_region: b.region,
-    postal_code: b.pincode,
+    postal_code: b.postalCode,
     address_country: shopifyConfig.country,
     ...(b.phone ? { phone_number: b.phone } : {}),
   };
@@ -207,7 +209,7 @@ async function putCheckout(shop: string, raw: RawCheckout, buyer: Buyer, optionI
   const body = {
     line_items: (raw.line_items ?? []).map((l) => ({ item: { id: l.item.id }, quantity: l.quantity })),
     buyer: { email: buyer.email, first_name: buyer.firstName, last_name: buyer.lastName },
-    context: { ...ctx(), postal_code: buyer.pincode },
+    context: { ...ctx(), postal_code: buyer.postalCode },
     fulfillment: {
       methods: [
         {

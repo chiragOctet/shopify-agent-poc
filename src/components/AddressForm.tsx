@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { IN_REGIONS } from "@/lib/client/regions";
+import { market, normalizePhone } from "@/lib/market";
 import type { Buyer } from "@/lib/types";
 
-const blank: Buyer = { firstName: "", lastName: "", email: "", phone: "", address1: "", address2: "", city: "", region: "", pincode: "" };
+const blank: Buyer = { firstName: "", lastName: "", email: "", phone: "", address1: "", address2: "", city: "", region: "", postalCode: "" };
 
 export function AddressForm({ initial, onSave, busy }: { initial?: Buyer; onSave: (b: Buyer) => void; busy?: boolean }) {
   const [b, setB] = useState<Buyer>(initial ?? blank);
@@ -14,13 +14,12 @@ export function AddressForm({ initial, onSave, busy }: { initial?: Buyer; onSave
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const phone = b.phone.replace(/[\s-]/g, "");
-    const normalized = /^\d{10}$/.test(phone) ? `+91${phone}` : phone;
-    if (!/^\+91\d{10}$/.test(normalized)) return setError("Enter a 10-digit Indian mobile number");
-    if (!/^\d{6}$/.test(b.pincode)) return setError("Pincode must be 6 digits");
-    if (!b.region) return setError("Choose a state");
+    const normalized = normalizePhone(b.phone);
+    if (!normalized) return setError(market.phoneError);
+    if (!market.postalPattern.test(b.postalCode.trim())) return setError(market.postalError);
+    if (!b.region) return setError(`Choose a ${market.regionLabel.toLowerCase()}`);
     setError(null);
-    onSave({ ...b, phone: normalized });
+    onSave({ ...b, phone: normalized, postalCode: b.postalCode.trim() });
   }
 
   const input = "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900";
@@ -29,14 +28,14 @@ export function AddressForm({ initial, onSave, busy }: { initial?: Buyer; onSave
       <input required placeholder="First name" className={input} value={b.firstName} onChange={set("firstName")} />
       <input required placeholder="Last name" className={input} value={b.lastName} onChange={set("lastName")} />
       <input required type="email" placeholder="Email" className={`${input} col-span-2`} value={b.email} onChange={set("email")} />
-      <input required placeholder="Mobile (10 digits)" className={`${input} col-span-2`} value={b.phone} onChange={set("phone")} />
-      <input required placeholder="House, street" className={`${input} col-span-2`} value={b.address1} onChange={set("address1")} />
-      <input placeholder="Area, landmark (optional)" className={`${input} col-span-2`} value={b.address2} onChange={set("address2")} />
+      <input required placeholder={market.phoneLabel} type="tel" className={`${input} col-span-2`} value={b.phone} onChange={set("phone")} />
+      <input required placeholder="Street address" className={`${input} col-span-2`} value={b.address1} onChange={set("address1")} />
+      <input placeholder="Apt, suite, unit (optional)" className={`${input} col-span-2`} value={b.address2} onChange={set("address2")} />
       <input required placeholder="City" className={input} value={b.city} onChange={set("city")} />
-      <input required placeholder="Pincode" inputMode="numeric" className={input} value={b.pincode} onChange={set("pincode")} />
+      <input required placeholder={market.postalLabel} inputMode="numeric" autoComplete="postal-code" className={input} value={b.postalCode} onChange={set("postalCode")} />
       <select required className={`${input} col-span-2 bg-white`} value={b.region} onChange={set("region")}>
-        <option value="">State</option>
-        {IN_REGIONS.map(([code, name]) => (
+        <option value="">{market.regionLabel}</option>
+        {market.regions.map(([code, name]) => (
           <option key={code} value={code}>
             {name}
           </option>

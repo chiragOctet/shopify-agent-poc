@@ -41,7 +41,7 @@ export function CartPanel({ onClose }: { onClose: () => void }) {
 }
 
 function StoreCart({ cart }: { cart: CartView }) {
-  const { store } = useShop();
+  const { store, account } = useShop();
   const checkout = store.state.checkouts[cart.shop];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,9 @@ function StoreCart({ cart }: { cart: CartView }) {
     setBusy(true);
     setError(null);
     try {
-      const { checkout } = await api<{ checkout: CheckoutView }>("/api/checkout", { action: "start", cart, buyer: store.state.buyer });
+      // Signed in with Shop: Shop MCP checkout with the saved Shop address and Shop Pay. Otherwise a guest checkout.
+      const via = account?.signedIn ? "shop" : undefined;
+      const { checkout } = await api<{ checkout: CheckoutView }>("/api/checkout", { action: "start", cart, buyer: store.state.buyer, via });
       store.setCheckout(cart.shop, checkout);
     } catch (e) {
       setError((e as Error).message);
